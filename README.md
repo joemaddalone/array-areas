@@ -11,7 +11,7 @@ npm install --save array-areas
 ## Usage
 
 ```js
-import { diagonal, antidiagonal, area, row, col } from 'array-areas'
+import { diagonal, antidiagonal, area, row, col, neighbors } from 'array-areas'
 ```
 
 ## diagonal
@@ -262,3 +262,97 @@ Illustrated here:
 │     │     │     │     │     │
 └─────┴─────┴─────┴─────┴─────┘
 ```
+
+## neighbors
+
+You can select the immediately adjacent cells surrounding a coordinate by calling
+`neighbors(arr, rowIndex, columnIndex, options)`.
+
+By default this returns the 8 cells surrounding the coordinate (the Moore
+neighborhood, diagonals included) in ascending row-major order. The target cell
+itself is never included, and any offset that falls outside the grid is omitted.
+
+If our array looked like this
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│  a  │  b  │  c  │  d  │  e  │
+├─────┼─────┼─────┼─────┼─────┤
+│  f  │  g  │  h  │  i  │  j  │
+├─────┼─────┼─────┼─────┼─────┤
+│  k  │  l  │  m  │  n  │  o  │
+├─────┼─────┼─────┼─────┼─────┤
+│  p  │  q  │  r  │  s  │  t  │
+├─────┼─────┼─────┼─────┼─────┤
+│  u  │  v  │  w  │  x  │  y  │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+And we called `neighbors(arr, 1, 2)` our result would be a flat array containing
+
+```
+[
+  { row: 0, col: 1, val: 'b' },
+  { row: 0, col: 2, val: 'c' },
+  { row: 0, col: 3, val: 'd' },
+  { row: 1, col: 1, val: 'g' },
+  { row: 1, col: 3, val: 'i' },
+  { row: 2, col: 1, val: 'l' },
+  { row: 2, col: 2, val: 'm' },
+  { row: 2, col: 3, val: 'n' }
+]
+```
+
+Illustrated here (the target cell at `1,2` is excluded):
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│     │ 0,1 │ 0,2 │ 0,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 1,1 │     │ 1,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 2,1 │ 2,2 │ 2,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+### options
+
+| option     | type    | default | description                                                                 |
+| ---------- | ------- | ------- | --------------------------------------------------------------------------- |
+| `diagonal` | boolean | `true`  | Set to `false` for the 4 orthogonal neighbors only (Von Neumann neighborhood). |
+| `wrap`     | boolean | `false` | Set to `true` to wrap offsets around the edges (toroidal grid).               |
+
+Passing `{ diagonal: false }` restricts the result to the cells directly above,
+below, left and right of the coordinate. On the array above,
+`neighbors(arr, 1, 2, { diagonal: false })` returns
+
+```
+[
+  { row: 0, col: 2, val: 'c' },
+  { row: 1, col: 1, val: 'g' },
+  { row: 1, col: 3, val: 'i' },
+  { row: 2, col: 2, val: 'm' }
+]
+```
+
+Passing `{ wrap: true }` treats the array as a torus, so offsets that run past an
+edge continue on the opposite side. `neighbors(arr, 0, 0, { diagonal: false, wrap: true })`
+returns
+
+```
+[
+  { row: 0, col: 1, val: 'b' },
+  { row: 0, col: 4, val: 'e' },
+  { row: 1, col: 0, val: 'f' },
+  { row: 4, col: 0, val: 'u' }
+]
+```
+
+Both options can be combined. On very small arrays with `wrap: true`, several
+offsets can resolve to the same cell; those cells are returned only once. An
+empty array, or a coordinate outside the array, returns an empty array rather
+than throwing, and the array you pass in is never modified.

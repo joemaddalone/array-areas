@@ -3,3 +3,6 @@ node_modules
 .specify
 .mcp.json
 specs
+*.log
+.env*
+.DS_Store

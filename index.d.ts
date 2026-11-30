@@ -1,3 +1,14 @@
+export interface Cell<T = any> {
+  row: number;
+  col: number;
+  val: T;
+}
+
+export interface NeighborsOptions {
+  diagonal?: boolean;
+  wrap?: boolean;
+}
+
 export function col(
   arr: any[][],
   col: number,
@@ -25,3 +36,10 @@ export function area(
   cell1: [number, number],
   cell2: [number, number],
 ): [][] | [];
+
+export function neighbors<T = any>(
+  arr: T[][],
+  row: number,
+  col: number,
+  options?: NeighborsOptions,
+): Cell<T>[];
