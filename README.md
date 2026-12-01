@@ -11,7 +11,7 @@ npm install --save array-areas
 ## Usage
 
 ```js
-import { diagonal, antidiagonal, area, row, col, neighbors, line, ray } from 'array-areas'
+import { diagonal, antidiagonal, area, row, col, neighbors, line, ray, ring, radius } from 'array-areas'
 ```
 
 ## diagonal
@@ -486,3 +486,145 @@ which makes line of sight and collision checks easy. On an array with a wall at
 ```
 
 If the very first stepped cell matches, the result is an empty array.
+
+## ring
+
+You can select a single concentric ring of elements around a coordinate by calling
+`ring(arr, rowIndex, columnIndex, distance, options)`. The ring is the shell of
+cells exactly `distance` steps away, so it never includes the center or any of
+the shells inside it. A `distance` of `0` returns just the center cell.
+
+If our array looked like this
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│  a  │  b  │  c  │  d  │  e  │
+├─────┼─────┼─────┼─────┼─────┤
+│  f  │  g  │  h  │  i  │  j  │
+├─────┼─────┼─────┼─────┼─────┤
+│  k  │  l  │  m  │  n  │  o  │
+├─────┼─────┼─────┼─────┼─────┤
+│  p  │  q  │  r  │  s  │  t  │
+├─────┼─────┼─────┼─────┼─────┤
+│  u  │  v  │  w  │  x  │  y  │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+And we called `ring(arr, 2, 2, 2, { metric: 'manhattan' })` our result would be a
+flat array containing
+
+```
+[
+  { row: 0, col: 2, val: 'c' },
+  { row: 1, col: 1, val: 'g' },
+  { row: 1, col: 3, val: 'i' },
+  { row: 2, col: 0, val: 'k' },
+  { row: 2, col: 4, val: 'o' },
+  { row: 3, col: 1, val: 'q' },
+  { row: 3, col: 3, val: 's' },
+  { row: 4, col: 2, val: 'w' }
+]
+```
+
+Illustrated here (the interior cells are excluded):
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│     │     │ 0,2 │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 1,1 │     │ 1,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│ 2,0 │     │     │     │ 2,4 │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 3,1 │     │ 3,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │ 4,2 │     │     │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+### options
+
+| option   | type   | default       | description                                                                                     |
+| -------- | ------ | ------------- | ----------------------------------------------------------------------------------------------- |
+| `metric` | string | `'chebyshev'` | `'chebyshev'` (square shell), `'manhattan'` (diamond shell), or `'euclidean'` (circular shell). |
+
+With the default Chebyshev metric, `ring(arr, 2, 2, 1)` returns the 8 surrounding
+cells and `ring(arr, 2, 2, 2)` returns the 16 cells on the edge of the 5×5 array.
+`{ metric: 'euclidean' }` produces circular shells instead, so `ring(arr, 2, 2, 1)`
+returns only the 4 orthogonal cells.
+
+Rings from `0` up to any distance always add up to the matching `radius` query,
+with no gaps or duplicates. The distance must be a non-negative integer; anything
+else returns an empty array rather than throwing.
+
+## radius
+
+You can select every element within a maximum distance of a coordinate by calling
+`radius(arr, rowIndex, columnIndex, maxDistance, options)`. The result includes the
+center cell and everything inside the requested shape, so `radius` is the filled
+version of `ring`.
+
+If our array looked like this
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│  a  │  b  │  c  │  d  │  e  │
+├─────┼─────┼─────┼─────┼─────┤
+│  f  │  g  │  h  │  i  │  j  │
+├─────┼─────┼─────┼─────┼─────┤
+│  k  │  l  │  m  │  n  │  o  │
+├─────┼─────┼─────┼─────┼─────┤
+│  p  │  q  │  r  │  s  │  t  │
+├─────┼─────┼─────┼─────┼─────┤
+│  u  │  v  │  w  │  x  │  y  │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+And we called `radius(arr, 2, 2, 1)` our result would be a flat array containing
+
+```
+[
+  { row: 1, col: 1, val: 'g' },
+  { row: 1, col: 2, val: 'h' },
+  { row: 1, col: 3, val: 'i' },
+  { row: 2, col: 1, val: 'l' },
+  { row: 2, col: 2, val: 'm' },
+  { row: 2, col: 3, val: 'n' },
+  { row: 3, col: 1, val: 'q' },
+  { row: 3, col: 2, val: 'r' },
+  { row: 3, col: 3, val: 's' }
+]
+```
+
+Illustrated here:
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│     │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 1,1 │ 1,2 │ 1,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 2,1 │ 2,2 │ 2,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 3,1 │ 3,2 │ 3,3 │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+### options
+
+| option   | type   | default       | description                                                                                       |
+| -------- | ------ | ------------- | ------------------------------------------------------------------------------------------------- |
+| `metric` | string | `'chebyshev'` | `'chebyshev'` (square), `'manhattan'` (diamond), or `'euclidean'` (circle).                       |
+
+With the default Chebyshev metric the shape is a square, so `radius(arr, 2, 2, 2)`
+returns a 5×5 block. `{ metric: 'manhattan' }` grows a diamond and
+`{ metric: 'euclidean' }` grows a circle, so `radius(arr, 2, 2, 1)` returns only
+the 5 cells made of the center and the 4 orthogonal neighbors. Euclidean queries
+also accept fractional distances: `radius(arr, 2, 2, 1.5, { metric: 'euclidean' })`
+includes the diagonals, which sit at `√2 ≈ 1.414`.
+
+A `maxDistance` of `0` returns just the center cell. Negative or non-finite
+distances return an empty array, results are clipped to the array bounds, and the
+array you pass in is never modified.

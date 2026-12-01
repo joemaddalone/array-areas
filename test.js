@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { diagonal, antidiagonal, area, row, col, neighbors, line, ray } from './index.js'
+import { diagonal, antidiagonal, area, row, col, neighbors, line, ray, ring, radius } from './index.js'
 
 const val = c => c.val
 const coords = (cells) => cells.map((c) => [c.row, c.col])
@@ -326,3 +326,185 @@ for (let i = 0; i < 1000; i++) {
 }
 const rayElapsed = Date.now() - rayStart
 assert.ok(rayElapsed < 500, `1000 ray queries on a 1000x1000 grid took ${rayElapsed}ms`)
+
+// User Story 1: filled proximity radius across distance metrics
+
+const metrics = ['chebyshev', 'manhattan', 'euclidean']
+
+const assertRowMajor = (cells) => {
+  for (let i = 1; i < cells.length; i++) {
+    const prev = cells[i - 1]
+    const current = cells[i]
+    assert.ok(
+      prev.row < current.row || (prev.row === current.row && prev.col < current.col),
+      `cells are not in ascending row-major order at index ${i}`
+    )
+  }
+}
+
+assert.deepEqual(
+  coords(radius(arr, 2, 2, 1)),
+  [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]]
+)
+assert.equal(radius(arr, 2, 2, 1).length, 9)
+assert.deepEqual(radius(arr, 2, 2, 1).map(val), ['g', 'h', 'i', 'l', 'm', 'n', 'q', 'r', 's'])
+assert.deepEqual(radius(arr, 2, 2, 1, { metric: 'chebyshev' }), radius(arr, 2, 2, 1))
+
+assert.deepEqual(coords(radius(arr, 2, 2, 2, { metric: 'manhattan' })), [
+  [0, 2],
+  [1, 1], [1, 2], [1, 3],
+  [2, 0], [2, 1], [2, 2], [2, 3], [2, 4],
+  [3, 1], [3, 2], [3, 3],
+  [4, 2]
+])
+assert.equal(radius(arr, 2, 2, 2, { metric: 'manhattan' }).length, 13)
+
+assert.deepEqual(coords(radius(arr, 2, 2, 2, { metric: 'euclidean' })), [
+  [0, 2],
+  [1, 1], [1, 2], [1, 3],
+  [2, 0], [2, 1], [2, 2], [2, 3], [2, 4],
+  [3, 1], [3, 2], [3, 3],
+  [4, 2]
+])
+assert.equal(radius(arr, 2, 2, 2, { metric: 'euclidean' }).length, 13)
+assert.deepEqual(
+  coords(radius(arr, 2, 2, 1, { metric: 'euclidean' })),
+  [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2]]
+)
+assert.deepEqual(
+  coords(radius(arr, 2, 2, 1.5, { metric: 'euclidean' })),
+  [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]]
+)
+
+assert.deepEqual(radius(arr, 2, 2, 0), [{ row: 2, col: 2, val: 'm' }])
+assert.deepEqual(radius(arr, 2, 2, 0, { metric: 'manhattan' }), [{ row: 2, col: 2, val: 'm' }])
+assert.deepEqual(radius(arr, 2, 2, 0, { metric: 'euclidean' }), [{ row: 2, col: 2, val: 'm' }])
+
+metrics.forEach((metric) => {
+  assertRowMajor(radius(arr, 2, 2, 2, { metric }))
+})
+
+// User Story 2: exact concentric distance rings
+
+assert.deepEqual(ring(arr, 2, 2, 0), [{ row: 2, col: 2, val: 'm' }])
+assert.deepEqual(ring(arr, 2, 2, 0, { metric: 'euclidean' }), [{ row: 2, col: 2, val: 'm' }])
+
+assert.deepEqual(coords(ring(arr, 2, 2, 1)), [
+  [1, 1], [1, 2], [1, 3], [2, 1], [2, 3], [3, 1], [3, 2], [3, 3]
+])
+assert.equal(ring(arr, 2, 2, 1).length, 8)
+assert.deepEqual(ring(arr, 2, 2, 1).map(val), ['g', 'h', 'i', 'l', 'n', 'q', 'r', 's'])
+assert.ok(!coords(ring(arr, 2, 2, 1)).some(([r, c]) => r === 2 && c === 2))
+assert.deepEqual(coords(ring(arr, 2, 2, 2)), coords(ring(arr, 2, 2, 2, { metric: 'chebyshev' })))
+assert.equal(ring(arr, 2, 2, 2).length, 16)
+
+assert.deepEqual(coords(ring(arr, 2, 2, 2, { metric: 'manhattan' })), [
+  [0, 2], [1, 1], [1, 3], [2, 0], [2, 4], [3, 1], [3, 3], [4, 2]
+])
+assert.deepEqual(ring(arr, 2, 2, 2, { metric: 'manhattan' }).map(val), ['c', 'g', 'i', 'k', 'o', 'q', 's', 'w'])
+
+assert.deepEqual(
+  coords(ring(arr, 2, 2, 1, { metric: 'euclidean' })),
+  [[1, 2], [2, 1], [2, 3], [3, 2]]
+)
+assert.deepEqual(coords(ring(arr, 2, 2, 2, { metric: 'euclidean' })), [
+  [0, 2], [1, 1], [1, 3], [2, 0], [2, 4], [3, 1], [3, 3], [4, 2]
+])
+
+const sortedCoords = (cells) => cells.slice().sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]))
+
+metrics.forEach((metric) => {
+  const shells = []
+  for (let d = 0; d <= 2; d++) {
+    const shell = ring(arr, 2, 2, d, { metric })
+    assertRowMajor(shell)
+    shells.push(...coords(shell))
+  }
+
+  const filled = coords(radius(arr, 2, 2, 2, { metric }))
+  assert.deepEqual(sortedCoords(shells), sortedCoords(filled))
+  assert.equal(new Set(shells.map((c) => c.join(','))).size, shells.length)
+})
+
+// User Story 3: boundary clipping, degenerate input, jagged grids, falsy values
+
+assert.deepEqual(coords(radius(arr, 0, 0, 2)), [
+  [0, 0], [0, 1], [0, 2],
+  [1, 0], [1, 1], [1, 2],
+  [2, 0], [2, 1], [2, 2]
+])
+assert.deepEqual(coords(ring(arr, 0, 0, 2)), [[0, 2], [1, 2], [2, 0], [2, 1], [2, 2]])
+assert.deepEqual(coords(ring(arr, 0, 2, 1)), [[0, 1], [0, 3], [1, 1], [1, 2], [1, 3]])
+assert.deepEqual(coords(radius(arr, 4, 4, 1)), [[3, 3], [3, 4], [4, 3], [4, 4]])
+
+assert.deepEqual(radius(arr, 2, 2, -1), [])
+assert.deepEqual(radius(arr, 2, 2, NaN), [])
+assert.deepEqual(radius(arr, 2, 2, Infinity), [])
+assert.deepEqual(radius(arr, 2, 2, '1'), [])
+assert.deepEqual(radius(arr, 2, 2, undefined), [])
+assert.deepEqual(ring(arr, 2, 2, -1), [])
+assert.deepEqual(ring(arr, 2, 2, NaN), [])
+assert.deepEqual(ring(arr, 2, 2, Infinity), [])
+assert.deepEqual(ring(arr, 2, 2, 1.5), [])
+assert.deepEqual(ring(arr, 2, 2, '1'), [])
+assert.deepEqual(radius(arr, 2, 2, 1, { metric: 'invalid' }), [])
+assert.deepEqual(ring(arr, 2, 2, 1, { metric: 'invalid' }), [])
+assert.deepEqual(radius([], 0, 0, 1), [])
+assert.deepEqual(radius([[]], 0, 0, 1), [])
+assert.deepEqual(ring([], 0, 0, 1), [])
+assert.deepEqual(ring([[]], 0, 0, 1), [])
+assert.deepEqual(radius(arr, 5, 0, 1), [])
+assert.deepEqual(radius(arr, -1, 0, 1), [])
+assert.deepEqual(radius(arr, 0, 5, 1), [])
+assert.deepEqual(radius(arr, 1.5, 2, 1), [])
+assert.deepEqual(ring(arr, 99, 99, 1), [])
+assert.deepEqual(ring(arr, 2, 0.5, 1), [])
+assert.deepEqual(radius(null, 0, 0, 1), [])
+assert.deepEqual(ring(null, 0, 0, 1), [])
+assert.deepEqual(radius(arr, 2, 2, 0, null), [{ row: 2, col: 2, val: 'm' }])
+assert.deepEqual(ring(arr, 2, 2, 0, null), [{ row: 2, col: 2, val: 'm' }])
+assert.deepEqual(coords(radius(arr, 2, 2, 1, null)), coords(radius(arr, 2, 2, 1)))
+
+assert.deepEqual(coords(ring(jagged, 0, 1, 1)), [[0, 0], [0, 2], [1, 0]])
+assert.deepEqual(coords(radius(jagged, 0, 1, 2)), [
+  [0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [2, 1]
+])
+
+const falsyGrid = [
+  [0, false, ''],
+  [null, 'origin', undefined]
+]
+assert.deepEqual(ring(falsyGrid, 1, 1, 1).map(val), [0, false, '', null, undefined])
+assert.deepEqual(radius(falsyGrid, 1, 1, 0).map(val), ['origin'])
+assert.equal(radius(falsyGrid, 1, 1, 1).length, 6)
+
+const ringSnapshot = JSON.stringify(jagged)
+radius(jagged, 0, 1, 2)
+ring(jagged, 0, 1, 1)
+assert.equal(JSON.stringify(jagged), ringSnapshot)
+
+const radiusSnapshot = JSON.stringify(falsyGrid)
+radius(falsyGrid, 1, 1, 1)
+ring(falsyGrid, 1, 1, 1, { metric: 'euclidean' })
+assert.equal(JSON.stringify(falsyGrid), radiusSnapshot)
+
+// Polish: O(D^2) local-window performance on large grids
+
+assert.equal(radius(big, 500, 500, 3).length, 49)
+assert.equal(ring(big, 500, 500, 3).length, 24)
+assert.deepEqual(coords(radius(big, 500, 500, 1))[0], [499, 499])
+assert.deepEqual(coords(ring(big, 500, 500, 1))[0], [499, 499])
+
+const radiusStart = Date.now()
+for (let i = 0; i < 1000; i++) {
+  radius(big, 500, 500, 3)
+}
+const radiusElapsed = Date.now() - radiusStart
+assert.ok(radiusElapsed < 500, `1000 radius queries on a 1000x1000 grid took ${radiusElapsed}ms`)
+
+const ringStart = Date.now()
+for (let i = 0; i < 1000; i++) {
+  ring(big, 500, 500, 3)
+}
+const ringElapsed = Date.now() - ringStart
+assert.ok(ringElapsed < 500, `1000 ring queries on a 1000x1000 grid took ${ringElapsed}ms`)

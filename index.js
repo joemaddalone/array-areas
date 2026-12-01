@@ -32,6 +32,36 @@ const inBounds = (arr, row, col) => {
   return row >= 0 && row < arr.length && Array.isArray(arr[row]) && col >= 0 && col < arr[row].length
 }
 
+const DISTANCE_METRICS = ['chebyshev', 'manhattan', 'euclidean']
+
+const resolveMetric = (options) => {
+  const metric = options && options.metric !== undefined ? options.metric : 'chebyshev'
+  return DISTANCE_METRICS.includes(metric) ? metric : null
+}
+
+// Euclidean distances are squared so every comparison stays integer-safe
+const metricDistance = (metric, dr, dc) => {
+  if (metric === 'manhattan') return dr + dc
+  if (metric === 'euclidean') return dr * dr + dc * dc
+  return Math.max(dr, dc)
+}
+
+// Visit the clamped bounding window in ascending row-major order
+const scanDistanceWindow = (arr, row, col, distance, visit) => {
+  const span = Math.floor(distance)
+  const lastRow = Math.min(arr.length - 1, row + span)
+
+  for (let r = Math.max(0, row - span); r <= lastRow; r++) {
+    const currentRow = arr[r]
+    if (!Array.isArray(currentRow) || currentRow.length === 0) continue
+
+    const lastCol = Math.min(currentRow.length - 1, col + span)
+    for (let c = Math.max(0, col - span); c <= lastCol; c++) {
+      visit(r, c, Math.abs(r - row), Math.abs(c - col))
+    }
+  }
+}
+
 export const toCoords = (arr) => {
   return arr.map((row, i) => row.map((cell, j) => [i, j])).flat()
 }
@@ -226,6 +256,64 @@ export const ray = (arr, origin, direction, options = {}) => {
     r += dRow
     c += dCol
   }
+
+  return result
+}
+/**
+ * Select a single concentric ring of cells exactly `distance` away from a
+ * coordinate under a square, diamond, or circular distance metric.
+ * @param  {array} arr
+ * @param  {number} row
+ * @param  {number} col
+ * @param  {number} distance
+ * @param  {object} [options]
+ * @param  {string} [options.metric='chebyshev']
+ */
+export const ring = (arr, row, col, distance, options = {}) => {
+  if (!Array.isArray(arr) || arr.length === 0) return []
+  if (!Number.isInteger(row) || !Number.isInteger(col) || !inBounds(arr, row, col)) return []
+  if (!Number.isInteger(distance) || distance < 0) return []
+
+  const metric = resolveMetric(options)
+  if (metric === null) return []
+  if (distance === 0) return [cell(arr, row, col)]
+
+  const inner = distance - 1
+  const innerLimit = metric === 'euclidean' ? inner * inner : inner
+  const outerLimit = metric === 'euclidean' ? distance * distance : distance
+  const result = []
+
+  scanDistanceWindow(arr, row, col, distance, (r, c, dr, dc) => {
+    const d = metricDistance(metric, dr, dc)
+    if (d > innerLimit && d <= outerLimit) result.push(cell(arr, r, c))
+  })
+
+  return result
+}
+/**
+ * Select every in-bounds cell within `maxDistance` of a coordinate under a
+ * square, diamond, or circular distance metric.
+ * @param  {array} arr
+ * @param  {number} row
+ * @param  {number} col
+ * @param  {number} maxDistance
+ * @param  {object} [options]
+ * @param  {string} [options.metric='chebyshev']
+ */
+export const radius = (arr, row, col, maxDistance, options = {}) => {
+  if (!Array.isArray(arr) || arr.length === 0) return []
+  if (!Number.isInteger(row) || !Number.isInteger(col) || !inBounds(arr, row, col)) return []
+  if (typeof maxDistance !== 'number' || !Number.isFinite(maxDistance) || maxDistance < 0) return []
+
+  const metric = resolveMetric(options)
+  if (metric === null) return []
+
+  const limit = metric === 'euclidean' ? maxDistance * maxDistance : maxDistance
+  const result = []
+
+  scanDistanceWindow(arr, row, col, maxDistance, (r, c, dr, dc) => {
+    if (metricDistance(metric, dr, dc) <= limit) result.push(cell(arr, r, c))
+  })
 
   return result
 }

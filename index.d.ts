@@ -4,6 +4,12 @@ export interface Cell<T = any> {
   val: T;
 }
 
+export type DistanceMetric = 'chebyshev' | 'manhattan' | 'euclidean';
+
+export interface DistanceOptions {
+  metric?: DistanceMetric;
+}
+
 export interface NeighborsOptions {
   diagonal?: boolean;
   wrap?: boolean;
@@ -59,4 +65,20 @@ export function ray<T = any>(
   origin: [number, number],
   direction: [number, number],
   options?: RayOptions<T>,
+): Cell<T>[];
+
+export function ring<T = any>(
+  arr: T[][],
+  row: number,
+  col: number,
+  distance: number,
+  options?: DistanceOptions,
+): Cell<T>[];
+
+export function radius<T = any>(
+  arr: T[][],
+  row: number,
+  col: number,
+  maxDistance: number,
+  options?: DistanceOptions,
 ): Cell<T>[];
