@@ -26,6 +26,12 @@ const VON_NEUMANN_OFFSETS = [
 
 const wrapIndex = (index, length) => ((index % length) + length) % length
 
+const isPair = (p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1])
+
+const inBounds = (arr, row, col) => {
+  return row >= 0 && row < arr.length && Array.isArray(arr[row]) && col >= 0 && col < arr[row].length
+}
+
 export const toCoords = (arr) => {
   return arr.map((row, i) => row.map((cell, j) => [i, j])).flat()
 }
@@ -147,4 +153,79 @@ export const neighbors = (arr, row, col, options = {}) => {
       return nr >= 0 && nr < arr.length && Array.isArray(arr[nr]) && nc >= 0 && nc < arr[nr].length
     })
     .map(([nr, nc]) => cell(arr, nr, nc))
+}
+/**
+ * Rasterize a straight line of cells between two coordinates using
+ * integer-only Bresenham's line algorithm.
+ * @param  {array} arr
+ * @param  {number[]} start
+ * @param  {number[]} end
+ */
+export const line = (arr, start, end) => {
+  if (!Array.isArray(arr) || arr.length === 0) return []
+  if (!isPair(start) || !isPair(end)) return []
+
+  const [r1, c1] = start
+  const [r2, c2] = end
+  const dr = Math.abs(r2 - r1)
+  const dc = Math.abs(c2 - c1)
+  const sr = r1 < r2 ? 1 : -1
+  const sc = c1 < c2 ? 1 : -1
+
+  let err = dc - dr
+  let r = r1
+  let c = c1
+  const result = []
+
+  while (true) {
+    if (inBounds(arr, r, c)) result.push(cell(arr, r, c))
+    if (r === r2 && c === c2) break
+
+    const e2 = 2 * err
+    if (e2 > -dr) {
+      err -= dr
+      c += sc
+    }
+    if (e2 <= dc) {
+      err += dc
+      r += sr
+    }
+  }
+
+  return result
+}
+/**
+ * Step away from a coordinate along a direction vector until the path leaves
+ * the array or the optional stopping predicate matches.
+ * @param  {array} arr
+ * @param  {number[]} origin
+ * @param  {number[]} direction
+ * @param  {object} [options]
+ * @param  {function} [options.until]
+ */
+export const ray = (arr, origin, direction, options = {}) => {
+  if (!Array.isArray(arr) || arr.length === 0) return []
+  if (!isPair(origin) || !isPair(direction)) return []
+
+  const [row, col] = origin
+  const [dRow, dCol] = direction
+
+  if (!inBounds(arr, row, col)) return []
+  if (dRow === 0 && dCol === 0) return []
+
+  const until = options && typeof options.until === 'function' ? options.until : null
+  const result = []
+  let r = row + dRow
+  let c = col + dCol
+
+  while (inBounds(arr, r, c)) {
+    const current = cell(arr, r, c)
+    if (until && until(current)) break
+
+    result.push(current)
+    r += dRow
+    c += dCol
+  }
+
+  return result
 }

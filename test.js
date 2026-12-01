@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { diagonal, antidiagonal, area, row, col, neighbors } from './index.js'
+import { diagonal, antidiagonal, area, row, col, neighbors, line, ray } from './index.js'
 
 const val = c => c.val
 const coords = (cells) => cells.map((c) => [c.row, c.col])
@@ -160,3 +160,169 @@ for (let i = 0; i < 1000; i++) {
 }
 const elapsed = Date.now() - start
 assert.ok(elapsed < 500, `1000 neighbor queries on a 1000x1000 grid took ${elapsed}ms`)
+
+// User Story 1: Bresenham line rasterization
+
+const edges = [
+  [[0, 0], [0, 4]],
+  [[0, 4], [0, 0]],
+  [[0, 0], [4, 0]],
+  [[4, 0], [0, 0]],
+  [[0, 0], [4, 4]],
+  [[4, 4], [0, 0]],
+  [[0, 4], [4, 0]],
+  [[4, 0], [0, 4]],
+  [[0, 0], [2, 4]],
+  [[2, 4], [0, 0]],
+  [[0, 0], [4, 2]],
+  [[0, 4], [4, 2]],
+  [[4, 1], [1, 4]],
+  [[1, 3], [4, 0]]
+]
+
+edges.forEach(([s, e]) => {
+  const cs = coords(line(arr, s, e))
+  assert.deepEqual(cs[0], s)
+  assert.deepEqual(cs[cs.length - 1], e)
+  assert.equal(new Set(cs.map((c) => c.join(','))).size, cs.length)
+  for (let i = 1; i < cs.length; i++) {
+    assert.ok(Math.abs(cs[i][0] - cs[i - 1][0]) <= 1 && Math.abs(cs[i][1] - cs[i - 1][1]) <= 1)
+  }
+})
+
+assert.deepEqual(
+  coords(line(arr, [0, 0], [2, 4])),
+  [[0, 0], [1, 1], [1, 2], [2, 3], [2, 4]]
+)
+assert.deepEqual(line(arr, [0, 0], [2, 4]).map(val), ['a', 'g', 'h', 'n', 'o'])
+assert.deepEqual(line(arr, [2, 0], [2, 4]).map(val), ['k', 'l', 'm', 'n', 'o'])
+assert.deepEqual(line(arr, [0, 2], [4, 2]).map(val), ['c', 'h', 'm', 'r', 'w'])
+assert.deepEqual(line(arr, [0, 0], [4, 4]).map(val), ['a', 'g', 'm', 's', 'y'])
+assert.deepEqual(line(arr, [0, 4], [4, 0]).map(val), ['e', 'i', 'm', 'q', 'u'])
+assert.deepEqual(coords(line(arr, [0, 0], [4, 2])), [[0, 0], [1, 0], [2, 1], [3, 1], [4, 2]])
+assert.deepEqual(coords(line(arr, [2, 4], [0, 0])), [[2, 4], [1, 3], [1, 2], [0, 1], [0, 0]])
+assert.deepEqual(line(arr, [2, 2], [2, 2]), [{ row: 2, col: 2, val: 'm' }])
+assert.deepEqual(line(arr, [1, 1], [1, 2])[0], { row: 1, col: 1, val: 'g' })
+
+// User Story 2: unbounded directional ray
+
+assert.deepEqual(coords(ray(arr, [2, 2], [0, 1])), [[2, 3], [2, 4]])
+assert.deepEqual(ray(arr, [2, 2], [0, 1]).map(val), ['n', 'o'])
+assert.ok(!coords(ray(arr, [2, 2], [0, 1])).some(([r, c]) => r === 2 && c === 2))
+assert.deepEqual(ray(arr, [2, 3], [0, 1])[0], { row: 2, col: 4, val: 'o' })
+assert.deepEqual(coords(ray(arr, [0, 0], [1, 1])), [[1, 1], [2, 2], [3, 3], [4, 4]])
+assert.deepEqual(coords(ray(arr, [0, 0], [1, 2])), [[1, 2], [2, 4]])
+assert.deepEqual(coords(ray(arr, [0, 0], [2, 1])), [[2, 1], [4, 2]])
+assert.deepEqual(ray(arr, [0, 0], [-1, 0]), [])
+assert.deepEqual(coords(ray(arr, [4, 4], [-1, -1])), [[3, 3], [2, 2], [1, 1], [0, 0]])
+assert.deepEqual(coords(ray(arr, [2, 2], [-1, 0])), [[1, 2], [0, 2]])
+assert.deepEqual(coords(ray(arr, [2, 2], [0, -1])), [[2, 1], [2, 0]])
+assert.deepEqual(coords(ray(arr, [0, 0], [0, 1])), [[0, 1], [0, 2], [0, 3], [0, 4]])
+
+// User Story 3: predicate-stopped ray
+
+const isWall = (c) => c.val === '#'
+const maze = [
+  ['.', '.', '.', '.', '.'],
+  ['.', '.', '.', '.', '.'],
+  ['.', '.', '.', '#', '.'],
+  ['.', '.', '.', '.', '.'],
+  ['.', '.', '.', '.', '.']
+]
+assert.deepEqual(coords(ray(maze, [2, 0], [0, 1], { until: isWall })), [[2, 1], [2, 2]])
+assert.deepEqual(ray(maze, [2, 0], [0, 1]), [[2, 1], [2, 2], [2, 3], [2, 4]].map(([r, c]) => ({ row: r, col: c, val: maze[r][c] })))
+assert.deepEqual(coords(ray(maze, [0, 3], [1, 0], { until: isWall })), [[1, 3]])
+assert.deepEqual(coords(ray(arr, [2, 0], [0, 1], { until: isWall })), [[2, 1], [2, 2], [2, 3], [2, 4]])
+
+const earlyWall = [
+  ['.', '.', '.', '.', '.'],
+  ['.', '.', '.', '.', '.'],
+  ['.', '#', '.', '.', '.']
+]
+assert.deepEqual(ray(earlyWall, [2, 0], [0, 1], { until: isWall }), [])
+
+const untilVisits = []
+const falsyRow = [[0, false, '', null, undefined]]
+const untilResult = ray(falsyRow, [0, 0], [0, 1], {
+  until: (c) => {
+    untilVisits.push(c.val)
+    return false
+  }
+})
+assert.deepEqual(untilVisits, [false, '', null, undefined])
+assert.deepEqual(untilResult.map(val), [false, '', null, undefined])
+assert.deepEqual(ray(falsyRow, [0, 0], [0, 1], { until: (c) => c.val === '' }).map(val), [false])
+
+// Polish: zero vector, empty grids, and malformed input
+
+assert.deepEqual(ray(arr, [2, 2], [0, 0]), [])
+assert.deepEqual(ray(arr, [0, 0], [0, 0], { until: () => true }), [])
+assert.deepEqual(line([], [0, 0], [1, 1]), [])
+assert.deepEqual(line([[]], [0, 0], [0, 0]), [])
+assert.deepEqual(ray([], [0, 0], [1, 1]), [])
+assert.deepEqual(ray([[]], [0, 0], [1, 1]), [])
+assert.deepEqual(line(null, [0, 0], [1, 1]), [])
+assert.deepEqual(ray(null, [0, 0], [1, 1]), [])
+assert.deepEqual(line(arr, [0, 0], [1.5, 2]), [])
+assert.deepEqual(line(arr, [0], [0, 1]), [])
+assert.deepEqual(line(arr, 'x', [0, 1]), [])
+assert.deepEqual(line(arr, undefined, undefined), [])
+assert.deepEqual(ray(arr, [1, 1], [1.5, 0]), [])
+assert.deepEqual(ray(arr, [1, 1], [0]), [])
+assert.deepEqual(ray(arr, [1, 1], null), [])
+assert.deepEqual(ray(arr, [0.5, 1], [1, 0]), [])
+
+// Polish: out-of-bounds clipping
+
+assert.deepEqual(line(arr, [-3, -3], [-1, -1]), [])
+assert.deepEqual(coords(line(arr, [-2, 0], [2, 0])), [[0, 0], [1, 0], [2, 0]])
+assert.deepEqual(coords(line(arr, [2, -2], [2, 2])), [[2, 0], [2, 1], [2, 2]])
+assert.deepEqual(line(arr, [3, 5], [3, 9]), [])
+assert.deepEqual(ray(arr, [-1, 0], [1, 0]), [])
+assert.deepEqual(ray(arr, [0, 5], [0, -1]), [])
+
+// Polish: jagged grids
+
+assert.deepEqual(coords(line(jagged, [0, 0], [2, 2])), [[0, 0]])
+assert.deepEqual(coords(line(jagged, [0, 0], [2, 1])), [[0, 0], [1, 0], [2, 1]])
+assert.deepEqual(coords(ray(jagged, [0, 0], [1, 0])), [[1, 0], [2, 0]])
+assert.deepEqual(ray(jagged, [0, 2], [1, 0]), [])
+assert.deepEqual(ray(jagged, [2, 1], [0, 1]), [])
+
+// Polish: falsy values and immutability
+
+assert.deepEqual(
+  line(falsyRow, [0, 0], [0, 4]).map(val),
+  [0, false, '', null, undefined]
+)
+assert.deepEqual(ray(falsyRow, [0, 0], [0, 1]).map(val), [false, '', null, undefined])
+
+const mazeSnapshot = JSON.stringify(maze)
+line(maze, [0, 0], [4, 4])
+ray(maze, [0, 0], [1, 1], { until: isWall })
+assert.equal(JSON.stringify(maze), mazeSnapshot)
+
+const arrSnapshot = JSON.stringify(arr)
+line(arr, [0, 0], [4, 4])
+ray(arr, [2, 2], [0, 1])
+assert.equal(JSON.stringify(arr), arrSnapshot)
+
+// Polish: path-proportional performance on large grids
+
+assert.equal(line(big, [0, 0], [999, 0]).length, 1000)
+assert.equal(ray(big, [0, 0], [0, 1]).length, 999)
+assert.equal(line(big, [0, 0], [999, 999]).length, 1000)
+
+const lineStart = Date.now()
+for (let i = 0; i < 1000; i++) {
+  line(big, [0, 0], [999, 999])
+}
+const lineElapsed = Date.now() - lineStart
+assert.ok(lineElapsed < 500, `1000 line queries on a 1000x1000 grid took ${lineElapsed}ms`)
+
+const rayStart = Date.now()
+for (let i = 0; i < 1000; i++) {
+  ray(big, [500, 500], [1, 1])
+}
+const rayElapsed = Date.now() - rayStart
+assert.ok(rayElapsed < 500, `1000 ray queries on a 1000x1000 grid took ${rayElapsed}ms`)

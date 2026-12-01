@@ -11,7 +11,7 @@ npm install --save array-areas
 ## Usage
 
 ```js
-import { diagonal, antidiagonal, area, row, col, neighbors } from 'array-areas'
+import { diagonal, antidiagonal, area, row, col, neighbors, line, ray } from 'array-areas'
 ```
 
 ## diagonal
@@ -356,3 +356,133 @@ Both options can be combined. On very small arrays with `wrap: true`, several
 offsets can resolve to the same cell; those cells are returned only once. An
 empty array, or a coordinate outside the array, returns an empty array rather
 than throwing, and the array you pass in is never modified.
+
+## line
+
+You can select a straight line of elements between any two coordinates by calling
+`line(arr, [rowIndex, columnIndex], [rowIndex, columnIndex])`. The line uses
+Bresenham's algorithm, so it works at any angle rather than only along rows,
+columns, and 45 degree diagonals.
+
+If our array looked like this
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│  a  │  b  │  c  │  d  │  e  │
+├─────┼─────┼─────┼─────┼─────┤
+│  f  │  g  │  h  │  i  │  j  │
+├─────┼─────┼─────┼─────┼─────┤
+│  k  │  l  │  m  │  n  │  o  │
+├─────┼─────┼─────┼─────┼─────┤
+│  p  │  q  │  r  │  s  │  t  │
+├─────┼─────┼─────┼─────┼─────┤
+│  u  │  v  │  w  │  x  │  y  │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+And we called `line(arr, [0, 0], [2, 4])` our result would be a flat array containing
+
+```
+[
+  { row: 0, col: 0, val: 'a' },
+  { row: 1, col: 1, val: 'g' },
+  { row: 1, col: 2, val: 'h' },
+  { row: 2, col: 3, val: 'n' },
+  { row: 2, col: 4, val: 'o' }
+]
+```
+
+Illustrated here:
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│ 0,0 │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │ 1,1 │ 1,2 │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │ 2,3 │ 2,4 │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+Both endpoints are included when they are inside the array and the cells come
+back in order from the first coordinate to the second. Passing the same
+coordinate twice returns just that one cell. If the line passes outside the
+array, the outside coordinates are skipped and only the cells that exist are
+returned. An empty array or a non-integer coordinate returns an empty array
+rather than throwing, and the array you pass in is never modified.
+
+## ray
+
+You can cast a ray away from a coordinate in any direction by calling
+`ray(arr, [rowIndex, columnIndex], [rowDelta, columnDelta], options)`. The ray
+leaves the starting cell out of the result, steps by the direction vector, and
+keeps going until it runs off the array.
+
+If our array looked like this
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│  a  │  b  │  c  │  d  │  e  │
+├─────┼─────┼─────┼─────┼─────┤
+│  f  │  g  │  h  │  i  │  j  │
+├─────┼─────┼─────┼─────┼─────┤
+│  k  │  l  │  m  │  n  │  o  │
+├─────┼─────┼─────┼─────┼─────┤
+│  p  │  q  │  r  │  s  │  t  │
+├─────┼─────┼─────┼─────┼─────┤
+│  u  │  v  │  w  │  x  │  y  │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+And we called `ray(arr, [2, 2], [0, 1])` our result would be a flat array containing
+
+```
+[
+  { row: 2, col: 3, val: 'n' },
+  { row: 2, col: 4, val: 'o' }
+]
+```
+
+Illustrated here (the starting cell at `2,2` is excluded):
+
+```
+┌─────┬─────┬─────┬─────┬─────┐
+│     │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │ 2,3 │ 2,4 │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+├─────┼─────┼─────┼─────┼─────┤
+│     │     │     │     │     │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+The direction is a step vector rather than a unit vector, so `[1, 1]` walks the
+diagonal, `[-1, 0]` walks upward, and `[1, 2]` makes knight-like jumps. A zero
+vector `[0, 0]`, an empty array, a malformed vector, or a starting coordinate
+outside the array returns an empty array rather than throwing or looping forever.
+
+### options
+
+| option  | type                | default     | description                                                                 |
+| ------- | ------------------- | ----------- | --------------------------------------------------------------------------- |
+| `until` | `(cell) => boolean` | `undefined` | Stop the ray immediately before the first cell matching the predicate.       |
+
+Passing `{ until: c => c.val === '#' }` halts the ray before the blocking cell,
+which makes line of sight and collision checks easy. On an array with a wall at
+`2,3`, `ray(arr, [2, 0], [0, 1], { until: c => c.val === '#' })` returns
+
+```
+[
+  { row: 2, col: 1, val: 'l' },
+  { row: 2, col: 2, val: 'm' }
+]
+```
+
+If the very first stepped cell matches, the result is an empty array.

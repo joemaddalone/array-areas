@@ -9,6 +9,10 @@ export interface NeighborsOptions {
   wrap?: boolean;
 }
 
+export interface RayOptions<T = any> {
+  until?: (cell: Cell<T>) => boolean;
+}
+
 export function col(
   arr: any[][],
   col: number,
@@ -42,4 +46,17 @@ export function neighbors<T = any>(
   row: number,
   col: number,
   options?: NeighborsOptions,
+): Cell<T>[];
+
+export function line<T = any>(
+  arr: T[][],
+  start: [number, number],
+  end: [number, number],
+): Cell<T>[];
+
+export function ray<T = any>(
+  arr: T[][],
+  origin: [number, number],
+  direction: [number, number],
+  options?: RayOptions<T>,
 ): Cell<T>[];
