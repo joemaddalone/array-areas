@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { diagonal, antidiagonal, area, row, col, neighbors, line, ray, ring, radius } from './index.js'
+import { toCoords, diagonal, antidiagonal, area, row, col, neighbors, line, ray, ring, radius, spiral } from './index.js'
 
 const val = c => c.val
 const coords = (cells) => cells.map((c) => [c.row, c.col])
@@ -508,3 +508,197 @@ for (let i = 0; i < 1000; i++) {
 }
 const ringElapsed = Date.now() - ringStart
 assert.ok(ringElapsed < 500, `1000 ring queries on a 1000x1000 grid took ${ringElapsed}ms`)
+
+// User Story 1: outward spiral from a focal origin
+
+const spiralKey = (c) => `${c.row},${c.col}`
+const spiralUnique = (cells) => new Set(cells.map(spiralKey)).size === cells.length
+const spiralSorted = (cells) => cells.map(spiralKey).sort()
+
+assert.deepEqual(
+  coords(spiral(grid3)),
+  [[1, 1], [1, 2], [2, 2], [2, 1], [2, 0], [1, 0], [0, 0], [0, 1], [0, 2]]
+)
+assert.deepEqual(spiral(grid3).map(val), ['e', 'f', 'i', 'h', 'g', 'd', 'a', 'b', 'c'])
+assert.deepEqual(spiral(grid3, {}), spiral(grid3))
+assert.deepEqual(spiral(grid3, null), spiral(grid3))
+assert.deepEqual(spiral(grid3)[0], { row: 1, col: 1, val: 'e' })
+assert.deepEqual(
+  coords(spiral(grid3, { direction: 'counterclockwise' })),
+  [[1, 1], [1, 2], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1], [2, 2]]
+)
+assert.deepEqual(
+  spiral(grid3, { direction: 'counterclockwise' }).map(val),
+  ['e', 'f', 'c', 'b', 'a', 'd', 'g', 'h', 'i']
+)
+assert.deepEqual(
+  coords(spiral(grid3, { origin: [0, 0] })),
+  [[0, 0], [0, 1], [1, 1], [1, 0], [0, 2], [1, 2], [2, 2], [2, 1], [2, 0]]
+)
+assert.deepEqual(
+  spiral(grid3, { origin: [0, 0] }).map(val),
+  ['a', 'b', 'e', 'd', 'c', 'f', 'i', 'h', 'g']
+)
+assert.equal(spiralUnique(spiral(grid3, { origin: [0, 0] })), true)
+
+// User Story 2: inward spiral from the perimeter
+
+assert.deepEqual(
+  coords(spiral(grid3, { mode: 'inward' })),
+  [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2], [2, 1], [2, 0], [1, 0], [1, 1]]
+)
+assert.deepEqual(spiral(grid3, { mode: 'inward' }).map(val), ['a', 'b', 'c', 'f', 'i', 'h', 'g', 'd', 'e'])
+assert.deepEqual(
+  coords(spiral(grid3, { mode: 'inward', direction: 'counterclockwise' })),
+  [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1], [1, 1]]
+)
+assert.deepEqual(
+  spiral(grid3, { mode: 'inward', direction: 'counterclockwise' }).map(val),
+  ['a', 'd', 'g', 'h', 'i', 'f', 'c', 'b', 'e']
+)
+
+const spiral2x4 = [
+  [1, 2, 3, 4],
+  [5, 6, 7, 8]
+]
+
+const spiral4x2 = [
+  [1, 2],
+  [3, 4],
+  [5, 6],
+  [7, 8]
+]
+
+assert.deepEqual(spiral(spiral2x4, { mode: 'inward' }).map(val), [1, 2, 3, 4, 8, 7, 6, 5])
+assert.deepEqual(
+  spiral(spiral2x4, { mode: 'inward', direction: 'counterclockwise' }).map(val),
+  [1, 5, 6, 7, 8, 4, 3, 2]
+)
+assert.deepEqual(spiral(spiral4x2, { mode: 'inward' }).map(val), [1, 2, 4, 6, 8, 7, 5, 3])
+assert.deepEqual(
+  spiral(spiral4x2, { mode: 'inward', direction: 'counterclockwise' }).map(val),
+  [1, 3, 5, 7, 8, 6, 4, 2]
+)
+
+const spiralModes = ['outward', 'inward']
+const spiralDirections = ['clockwise', 'counterclockwise']
+
+spiralModes.forEach((mode) => {
+  spiralDirections.forEach((direction) => {
+    const cells = spiral(spiral2x4, { mode, direction })
+    assert.equal(cells.length, 8)
+    assert.equal(spiralUnique(cells), true)
+  })
+})
+
+assert.deepEqual(
+  spiral(grid3, { mode: 'inward', origin: [0, 0] }),
+  spiral(grid3, { mode: 'inward' })
+)
+assert.deepEqual(
+  spiral(grid3, { mode: 'inward', origin: [99, 99] }),
+  spiral(grid3, { mode: 'inward' })
+)
+
+// User Story 3: degenerate shapes, invalid options, and large grids
+
+const spiralCellsOf = (grid) => grid.reduce((sum, currentRow) => {
+  return sum + (Array.isArray(currentRow) ? currentRow.length : 0)
+}, 0)
+
+spiralModes.forEach((mode) => {
+  spiralDirections.forEach((direction) => {
+    assert.deepEqual(
+      spiral([[7]], { mode, direction }),
+      [{ row: 0, col: 0, val: 7 }]
+    )
+  })
+})
+
+const spiralStripRow = [['a', 'b', 'c', 'd', 'e']]
+const spiralStripCol = [['a'], ['b'], ['c'], ['d'], ['e']]
+const spiralFlat = [[1, 2], [3, 4]]
+const spiralJagged = [[1, 2, 3], [4], [5, 6], []]
+
+const spiralDegenerates = [spiralStripRow, spiralStripCol, spiralFlat, spiralJagged]
+
+spiralDegenerates.forEach((grid) => {
+  spiralModes.forEach((mode) => {
+    spiralDirections.forEach((direction) => {
+      const cells = spiral(grid, { mode, direction })
+      assert.equal(cells.length, spiralCellsOf(grid))
+      assert.equal(spiralUnique(cells), true)
+      assert.deepEqual(
+        spiralSorted(cells),
+        toCoords(grid).map(([r, c]) => `${r},${c}`).sort()
+      )
+    })
+  })
+})
+
+assert.deepEqual(spiral([]), [])
+assert.deepEqual(spiral([[]]), [])
+assert.deepEqual(spiral(null), [])
+assert.deepEqual(spiral(undefined), [])
+assert.deepEqual(spiral('nope'), [])
+assert.deepEqual(spiral(grid3, { mode: 'sideways' }), [])
+assert.deepEqual(spiral(grid3, { direction: 'diagonal' }), [])
+assert.deepEqual(spiral(grid3, { origin: [3, 3] }), [])
+assert.deepEqual(spiral(grid3, { origin: [1.5, 1] }), [])
+assert.deepEqual(spiral(grid3, { origin: 'center' }), [])
+assert.deepEqual(spiral(grid3, { origin: [1] }), [])
+assert.equal(spiral(grid3, { mode: 'inward', origin: [9, 9] }).length, 9)
+
+const spiralFalsy = [
+  [0, false, ''],
+  [null, 'origin', undefined]
+]
+
+assert.deepEqual(
+  spiral(spiralFalsy, { mode: 'inward' }).map(val),
+  [0, false, '', undefined, 'origin', null]
+)
+assert.equal(spiral(spiralFalsy, { origin: [0, 0] }).length, 6)
+
+const spiralSnapshot = JSON.stringify(spiralJagged)
+spiral(spiralJagged)
+spiral(spiralJagged, { mode: 'inward', direction: 'counterclockwise' })
+assert.equal(JSON.stringify(spiralJagged), spiralSnapshot)
+
+const falsySnapshot = JSON.stringify(spiralFalsy)
+spiral(spiralFalsy, { origin: [1, 1] })
+spiral(spiralFalsy, { mode: 'inward' })
+assert.equal(JSON.stringify(spiralFalsy), falsySnapshot)
+
+// Polish: linear-time traversal on large grids and thin strips
+
+const spiralBig = Array.from({ length: 200 }, (_, r) => {
+  return Array.from({ length: 200 }, (_, c) => r * 200 + c)
+})
+
+assert.equal(spiral(spiralBig).length, 40000)
+assert.equal(spiralUnique(spiral(spiralBig)), true)
+assert.equal(spiral(spiralBig, { mode: 'inward' }).length, 40000)
+assert.equal(spiralUnique(spiral(spiralBig, { mode: 'inward', direction: 'counterclockwise' })), true)
+
+const spiralBigStart = Date.now()
+spiral(spiralBig)
+spiral(spiralBig, { mode: 'inward' })
+const spiralBigElapsed = Date.now() - spiralBigStart
+assert.ok(spiralBigElapsed < 500, `200x200 spirals took ${spiralBigElapsed}ms`)
+
+const spiralStrip = [Array.from({ length: 1000 }, (_, c) => c)]
+assert.equal(spiral(spiralStrip).length, 1000)
+assert.equal(spiralUnique(spiral(spiralStrip)), true)
+
+const spiralTower = Array.from({ length: 1000 }, (_, r) => [r])
+assert.equal(spiral(spiralTower).length, 1000)
+assert.equal(spiralUnique(spiral(spiralTower)), true)
+
+const spiralStripStart = Date.now()
+for (let i = 0; i < 100; i++) {
+  spiral(spiralStrip)
+  spiral(spiralTower)
+}
+const spiralStripElapsed = Date.now() - spiralStripStart
+assert.ok(spiralStripElapsed < 500, `100 strip spirals took ${spiralStripElapsed}ms`)

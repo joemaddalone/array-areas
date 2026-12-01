@@ -11,7 +11,7 @@ npm install --save array-areas
 ## Usage
 
 ```js
-import { diagonal, antidiagonal, area, row, col, neighbors, line, ray, ring, radius } from 'array-areas'
+import { diagonal, antidiagonal, area, row, col, neighbors, line, ray, ring, radius, spiral } from 'array-areas'
 ```
 
 ## diagonal
@@ -628,3 +628,106 @@ includes the diagonals, which sit at `√2 ≈ 1.414`.
 A `maxDistance` of `0` returns just the center cell. Negative or non-finite
 distances return an empty array, results are clipped to the array bounds, and the
 array you pass in is never modified.
+
+## spiral
+
+You can visit every element of an array in spiral order by calling
+`spiral(arr, options)`. Unlike the other helpers the result is not a subset — it
+contains every existing cell in the array, arranged in the order the spiral
+visits them.
+
+By default the spiral starts in the center of the array and winds outward,
+clockwise.
+
+If our array looked like this
+
+```
+┌─────┬─────┬─────┐
+│  a  │  b  │  c  │
+├─────┼─────┼─────┤
+│  d  │  e  │  f  │
+├─────┼─────┼─────┤
+│  g  │  h  │  i  │
+└─────┴─────┴─────┘
+```
+
+And we called `spiral(arr)` our result would be a flat array containing
+
+```
+[
+  { row: 1, col: 1, val: 'e' },
+  { row: 1, col: 2, val: 'f' },
+  { row: 2, col: 2, val: 'i' },
+  { row: 2, col: 1, val: 'h' },
+  { row: 2, col: 0, val: 'g' },
+  { row: 1, col: 0, val: 'd' },
+  { row: 0, col: 0, val: 'a' },
+  { row: 0, col: 1, val: 'b' },
+  { row: 0, col: 2, val: 'c' }
+]
+```
+
+Illustrated here (the numbers are the visit order):
+
+```
+┌─────┬─────┬─────┐
+│  7  │  8  │  9  │
+├─────┼─────┼─────┤
+│  6  │  1  │  2  │
+├─────┼─────┼─────┤
+│  5  │  4  │  3  │
+└─────┴─────┴─────┘
+```
+
+### options
+
+| option      | type               | default                                 | description                                                                                   |
+| ----------- | ------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `mode`      | string             | `'outward'`                             | `'outward'` expands away from `origin`; `'inward'` peels from the perimeter toward the center. |
+| `direction` | string             | `'clockwise'`                           | `'clockwise'` or `'counterclockwise'` winding.                                                |
+| `origin`    | `[number, number]` | `[floor(rows / 2), floor(maxCols / 2)]` | Focal `[row, col]` for `'outward'` mode. Ignored in `'inward'` mode.                          |
+
+Outward mode grows in legs of `1, 1, 2, 2, 3, 3, ...`, turning
+right → down → left → up when winding `'clockwise'` and right → up → left → down
+when winding `'counterclockwise'`. On the array above,
+`spiral(arr, { direction: 'counterclockwise' })` returns
+`e, f, c, b, a, d, g, h, i`. Passing `{ origin: [0, 0] }` starts the spiral in
+the top-left corner instead, so the same array comes back as
+`a, b, e, d, c, f, i, h, g`.
+
+Inward mode starts at the top-left cell and peels the outer perimeter inward,
+one concentric layer at a time. `spiral(arr, { mode: 'inward' })` on the array
+above returns `a, b, c, f, i, h, g, d, e`:
+
+```
+┌─────┬─────┬─────┐
+│  1  │  2  │  3  │
+├─────┼─────┼─────┤
+│  8  │  9  │  4  │
+├─────┼─────┼─────┤
+│  7  │  6  │  5  │
+└─────┴─────┴─────┘
+```
+
+With `{ mode: 'inward', direction: 'counterclockwise' }` the peel runs down the
+left edge first, turning down → right → up → left, so the visit order is
+`a, d, g, h, i, f, c, b, e`:
+
+```
+┌─────┬─────┬─────┐
+│  1  │  8  │  7  │
+├─────┼─────┼─────┤
+│  2  │  9  │  6  │
+├─────┼─────┼─────┤
+│  3  │  4  │  5  │
+└─────┴─────┴─────┘
+```
+
+Every valid call returns each existing cell exactly once, so the result has no
+duplicates and no omissions on square, rectangular, single-row, single-column,
+and jagged arrays. An explicit `origin` must be an in-bounds pair of integers;
+a malformed or out-of-bounds origin, an unrecognized `mode` or `direction`, and
+an empty array all return an empty array rather than throwing. Falsy values are
+preserved verbatim, the array you pass in is never modified, and thin strips
+such as a `1×1,000` row are traversed in linear time rather than stepping through
+every out-of-bounds coordinate.

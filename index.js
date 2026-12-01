@@ -317,3 +317,150 @@ export const radius = (arr, row, col, maxDistance, options = {}) => {
 
   return result
 }
+
+const SPIRAL_MODES = ['outward', 'inward']
+const SPIRAL_DIRECTIONS = ['clockwise', 'counterclockwise']
+
+// Right -> down -> left -> up; counterclockwise turns the vertical steps around
+const SPIRAL_STEPS = {
+  clockwise: [[0, 1], [1, 0], [0, -1], [-1, 0]],
+  counterclockwise: [[0, 1], [-1, 0], [0, -1], [1, 0]]
+}
+
+const gridMetrics = (arr) => {
+  let total = 0
+  let maxCols = 0
+
+  arr.forEach((currentRow) => {
+    if (!Array.isArray(currentRow)) return
+    total += currentRow.length
+    if (currentRow.length > maxCols) maxCols = currentRow.length
+  })
+
+  return { total, maxCols }
+}
+
+// Only jagged grids can overlap between perimeter legs, so remember cells
+const pushSpiralCell = (arr, result, seen, maxCols, r, c) => {
+  if (!inBounds(arr, r, c)) return
+
+  const key = r * maxCols + c
+  if (seen.has(key)) return
+
+  seen.add(key)
+  result.push(cell(arr, r, c))
+}
+
+const spiralOutward = (arr, origin, maxCols, direction, total) => {
+  const [startRow, startCol] = origin
+  const dirs = SPIRAL_STEPS[direction]
+  const result = []
+
+  if (inBounds(arr, startRow, startCol)) result.push(cell(arr, startRow, startCol))
+
+  let r = startRow
+  let c = startCol
+  let steps = 1
+  let leg = 0
+
+  while (result.length < total) {
+    const [dr, dc] = dirs[leg % 4]
+
+    // Jump a leg that cannot contain a single cell instead of stepping it
+    const emptyLeg = dr === 0
+      ? r < 0 || r >= arr.length || !Array.isArray(arr[r]) || arr[r].length === 0
+      : c < 0 || c >= maxCols
+
+    if (emptyLeg) {
+      r += dr * steps
+      c += dc * steps
+    } else {
+      for (let i = 0; i < steps; i++) {
+        r += dr
+        c += dc
+        if (inBounds(arr, r, c)) result.push(cell(arr, r, c))
+        if (result.length === total) break
+      }
+    }
+
+    leg++
+    if (leg % 2 === 0) steps++
+  }
+
+  return result
+}
+
+const spiralInward = (arr, maxCols, direction) => {
+  const result = []
+  const seen = new Set()
+  let top = 0
+  let bottom = arr.length - 1
+  let left = 0
+  let right = maxCols - 1
+
+  while (top <= bottom && left <= right) {
+    if (direction === 'clockwise') {
+      for (let c = left; c <= right; c++) pushSpiralCell(arr, result, seen, maxCols, top, c)
+      top++
+      for (let r = top; r <= bottom; r++) pushSpiralCell(arr, result, seen, maxCols, r, right)
+      right--
+      if (top <= bottom) {
+        for (let c = right; c >= left; c--) pushSpiralCell(arr, result, seen, maxCols, bottom, c)
+        bottom--
+      }
+      if (left <= right) {
+        for (let r = bottom; r >= top; r--) pushSpiralCell(arr, result, seen, maxCols, r, left)
+        left++
+      }
+    } else {
+      for (let r = top; r <= bottom; r++) pushSpiralCell(arr, result, seen, maxCols, r, left)
+      left++
+      for (let c = left; c <= right; c++) pushSpiralCell(arr, result, seen, maxCols, bottom, c)
+      bottom--
+      if (left <= right) {
+        for (let r = bottom; r >= top; r--) pushSpiralCell(arr, result, seen, maxCols, r, right)
+        right--
+      }
+      if (top <= bottom) {
+        for (let c = right; c >= left; c--) pushSpiralCell(arr, result, seen, maxCols, top, c)
+        top++
+      }
+    }
+  }
+
+  return result
+}
+/**
+ * Visit every existing cell of a grid in spiral order, either expanding
+ * outward from a focal coordinate or peeling inward from the perimeter.
+ * @param  {array} arr
+ * @param  {object} [options]
+ * @param  {string} [options.mode='outward']
+ * @param  {string} [options.direction='clockwise']
+ * @param  {number[]} [options.origin]
+ */
+export const spiral = (arr, options = {}) => {
+  if (!Array.isArray(arr) || arr.length === 0) return []
+
+  const settings = options === null ? {} : options
+  const mode = settings.mode === undefined ? 'outward' : settings.mode
+  const direction = settings.direction === undefined ? 'clockwise' : settings.direction
+
+  if (!SPIRAL_MODES.includes(mode)) return []
+  if (!SPIRAL_DIRECTIONS.includes(direction)) return []
+
+  const { total, maxCols } = gridMetrics(arr)
+  if (total === 0 || maxCols === 0) return []
+
+  if (mode === 'inward') return spiralInward(arr, maxCols, direction)
+
+  let origin
+  if (settings.origin === undefined || settings.origin === null) {
+    origin = [Math.floor(arr.length / 2), Math.floor(maxCols / 2)]
+  } else {
+    if (!isPair(settings.origin) || !inBounds(arr, settings.origin[0], settings.origin[1])) return []
+    origin = settings.origin
+  }
+
+  return spiralOutward(arr, origin, maxCols, direction, total)
+}

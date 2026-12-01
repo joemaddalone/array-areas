@@ -82,3 +82,18 @@ export function radius<T = any>(
   maxDistance: number,
   options?: DistanceOptions,
 ): Cell<T>[];
+
+export type SpiralDirection = 'clockwise' | 'counterclockwise';
+
+export type SpiralMode = 'outward' | 'inward';
+
+export interface SpiralOptions {
+  origin?: [number, number];
+  direction?: SpiralDirection;
+  mode?: SpiralMode;
+}
+
+export function spiral<T = any>(
+  arr: T[][],
+  options?: SpiralOptions,
+): Cell<T>[];
